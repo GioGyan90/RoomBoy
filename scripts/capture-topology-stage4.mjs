@@ -100,6 +100,29 @@ try{
   assert.ok(!shots.get('stage4-c-'+a).equals(shots.get('stage4-calibrated-'+a)),'Stage C picture identical to old B in '+a);
  }
  report.checks.push('A/B/C exhibit navigation and visibly distinct B/C browser renders');
+ // Responsive layout: version menu overlays the canvas instead of consuming its height.
+ for(const viewport of [{width:1440,height:960},{width:390,height:844}]){
+  await page.setViewportSize(viewport);
+  await page.goto('http://127.0.0.1:3012/?view=topology-exhibition',{waitUntil:'domcontentloaded'});
+  await page.getByRole('status').filter({hasText:/89 顶点/}).waitFor({timeout:30000});
+  const details=page.locator('.topo-gallery-versions'),summary=details.locator('summary');
+  assert.equal(await details.evaluate(el=>el.open),false,'Versions must be collapsed initially');
+  const before=await page.locator('canvas').boundingBox();
+  assert.ok(before&&before.height>viewport.height*.8,'Canvas must occupy over 80% of viewport height');
+  await summary.click();
+  const after=await page.locator('canvas').boundingBox();
+  assert.equal(after?.height,before.height,'Expanded version menu must not shrink canvas');
+  assert.equal(await details.locator('nav a').count(),13,'All historical links retained');
+  await page.screenshot({path:folder+'/gallery-'+viewport.width+'-expanded.png'});
+  await page.keyboard.press('Escape');
+  assert.equal(await details.evaluate(el=>el.open),false);
+  await page.screenshot({path:folder+'/gallery-'+viewport.width+'-collapsed.png'});
+  await summary.click();
+  await details.getByRole('link',{name:'01 颅骨',exact:true}).click();
+  await page.getByRole('status').filter({hasText:/顶点/}).waitFor();
+  assert.ok(page.url().includes('model=stage1'));
+ }
+ report.checks.push('Compact desktop/mobile layout, latest default, 13 historical links, overlay expansion and navigation');
  assert.deepEqual(report.errors,[],'Unexpected browser errors');
  console.log('STAGE4_C_BROWSER_ACCEPTANCE_SUCCESS',JSON.stringify(report));
 }finally{
