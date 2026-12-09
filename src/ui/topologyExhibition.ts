@@ -7,7 +7,7 @@ export function startTopologyExhibition(){
  const root=document.createElement('main');
  root.style.cssText='position:fixed;inset:0;z-index:9999;background:#252b33;color:#eef2f5;display:flex;flex-direction:column;font:14px system-ui';
  document.body.append(root);
- const versions=[
+ const headVersions=[
   ['stage1','01 颅骨','stage1-cranium.json'],
   ['stage2','02 下颌与颈部','stage2-cranium-neck.json'],
   ['stage3','03 面部纵向布线','stage3-face-routing.json'],
@@ -22,7 +22,11 @@ export function startTopologyExhibition(){
   ['stage5-a','05A 眼眶基础布线','stage5-a.json'],
   ['stage5-b','05B 口部基础布线','stage5-b.json']
  ] as const;
- const requested=new URLSearchParams(location.search).get('model');
+ const params=new URLSearchParams(location.search);
+ const requested=params.get('model');
+ const handVersions=[['hand-h01','H01 — 掌部基础体块','hand-h01.json']] as const;
+ const isHand=params.get('category')==='hand'||Boolean(requested?.startsWith('hand-'));
+ const versions=isHand?handVersions:headVersions;
  const latest=versions[versions.length-1];
  const current=versions.find(v=>v[0]===requested)??latest;
  const style=document.createElement('style');style.textContent=`
@@ -43,11 +47,14 @@ export function startTopologyExhibition(){
  `;root.append(style);
  const bar=document.createElement('header');bar.className='topo-gallery-header';root.append(bar);
  const title=document.createElement('strong');title.className='topo-gallery-title';title.textContent='布线模型展览馆';bar.append(title);
+ const category=document.createElement('select');category.className='topo-gallery-action';category.setAttribute('aria-label','训练分类');
+ for(const [id,label] of [['head','头部建模训练'],['hand','手部建模训练']]){const option=document.createElement('option');option.value=id;option.textContent=label;category.append(option);}
+ category.value=isHand?'hand':'head';category.onchange=()=>{location.search='?view=topology-exhibition&category='+category.value;};bar.append(category);
  const versionsPanel=document.createElement('details');versionsPanel.className='topo-gallery-versions';bar.append(versionsPanel);
  const summary=document.createElement('summary');summary.textContent=current[1]+' · 版本';versionsPanel.append(summary);
  const menu=document.createElement('nav');menu.className='topo-gallery-menu';menu.setAttribute('aria-label','历史模型版本');versionsPanel.append(menu);
  for(const [id,label] of [...versions].reverse()){
-  const a=document.createElement('a');a.href='?view=topology-exhibition&model='+id;a.textContent=label+(id===latest[0]?' · 最新':'');if(id===current[0])a.setAttribute('aria-current','page');menu.append(a);
+  const a=document.createElement('a');a.href='?view=topology-exhibition&category='+(isHand?'hand':'head')+'&model='+id;a.textContent=label+(id===latest[0]?' · 最新':'');if(id===current[0])a.setAttribute('aria-current','page');menu.append(a);
  }
  root.addEventListener('pointerdown',e=>{if(versionsPanel.open&&!versionsPanel.contains(e.target as Node))versionsPanel.open=false});
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&versionsPanel.open){versionsPanel.open=false;summary.focus()}});
@@ -65,15 +72,16 @@ export function startTopologyExhibition(){
  scene.add(new T.HemisphereLight(0xffffff,0x667788,2));const light=new T.DirectionalLight(0xffffff,2.2);light.position.set(3,5,4);scene.add(light);
  const fillLight=new T.DirectionalLight(0xffffff,0);fillLight.position.set(-3,5,4);scene.add(fillLight);
  const group=new T.Group();scene.add(group);
- let symmetricLight=false,mirrorEnabled=true,lastMesh:Cage|null=null;
- let lines:T.LineSegments|null=null,points:T.Points|null=null,distance=5,wire=true;
+ let symmetricLight=false,mirrorEnabled=!isHand,lastMesh:Cage|null=null;
+ let lines:T.LineSegments|null=null,points:T.Points|null=null,distance=5,wire=true,verticesVisible=true;
  const center=new T.Vector3();
  function view(x:number,y:number,z:number){camera.up.set(0,1,0);camera.position.copy(center).add(new T.Vector3(x,y,z).normalize().multiplyScalar(distance));orbit.target.copy(center);orbit.update();}
  function button(label:string,action:()=>void){const b=document.createElement('button');b.textContent=label;b.style.cssText='padding:6px 10px;background:#344455;color:white;border:1px solid #667687;border-radius:5px';b.onclick=action;controls.append(b);return b;}
  for(const [label,x,y,z] of [['正面',0,0,1],['侧面',1,0,0],['背面',0,0,-1],['俯视',0,1,.0001],['仰视',0,-1,.0001],['3/4',1,.6,1.4]] as const)button(label,()=>view(x,y,z));
- const wireButton=button('切换布线',()=>{wire=!wire;if(lines)lines.visible=wire;if(points)points.visible=wire;wireButton.setAttribute('aria-pressed',String(wire));});wireButton.setAttribute('aria-pressed','true');
+ const wireButton=button('切换布线',()=>{wire=!wire;if(lines)lines.visible=wire;wireButton.setAttribute('aria-pressed',String(wire));});wireButton.setAttribute('aria-pressed','true');
+ const pointButton=button('切换顶点',()=>{verticesVisible=!verticesVisible;if(points)points.visible=verticesVisible;pointButton.setAttribute('aria-pressed',String(verticesVisible));});pointButton.setAttribute('aria-pressed','true');
  const lightButton=button('对称光照',()=>{symmetricLight=!symmetricLight;light.intensity=symmetricLight?1.1:2.2;fillLight.intensity=symmetricLight?1.1:0;lightButton.setAttribute('aria-pressed',String(symmetricLight));});lightButton.setAttribute('aria-pressed','false');
- const mirrorButton=button('镜像三角化',()=>{mirrorEnabled=!mirrorEnabled;mirrorButton.setAttribute('aria-pressed',String(mirrorEnabled));if(lastMesh){const p=camera.position.clone(),target=orbit.target.clone();show(lastMesh);camera.position.copy(p);orbit.target.copy(target);orbit.update();}});mirrorButton.setAttribute('aria-pressed','true');
+ const mirrorButton=button('镜像三角化',()=>{mirrorEnabled=!mirrorEnabled;mirrorButton.setAttribute('aria-pressed',String(mirrorEnabled));if(lastMesh){const p=camera.position.clone(),target=orbit.target.clone();show(lastMesh);camera.position.copy(p);orbit.target.copy(target);orbit.update();}});mirrorButton.setAttribute('aria-pressed',String(mirrorEnabled));
  function show(raw:unknown){
   const d=raw as Cage;
   if(!d||!Array.isArray(d.vertices)||!Array.isArray(d.faces)||!d.vertices.length||d.vertices.length>5000||!d.faces.length||d.faces.length>10000||d.vertices.some(v=>!Array.isArray(v)||v.length!==3||v.some(n=>typeof n!=='number'||!Number.isFinite(n)||Math.abs(n)>1e6))||d.faces.some(f=>!Array.isArray(f)||f.length<3||f.length>64||f.some(i=>!Number.isInteger(i)||i<0||i>=d.vertices.length)))throw Error('控制网格格式无效');
@@ -94,7 +102,7 @@ export function startTopologyExhibition(){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));geo.setIndex(tri);geo.computeVertexNormals();
   group.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:0xbfc4c9,flatShading:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
   const eg=new T.BufferGeometry();eg.setAttribute('position',new T.Float32BufferAttribute([...edge.values()].flatMap(([a,b])=>[...d.vertices[a],...d.vertices[b]]),3));lines=new T.LineSegments(eg,new T.LineBasicMaterial({color:0xffab57}));lines.visible=wire;group.add(lines);
-  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(positions,3));points=new T.Points(pg,new T.PointsMaterial({color:0x62caff,size:4,sizeAttenuation:false}));points.visible=wire;group.add(points);
+  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(positions,3));points=new T.Points(pg,new T.PointsMaterial({color:0x62caff,size:4,sizeAttenuation:false}));points.visible=verticesVisible;group.add(points);
   const box=new T.Box3().setFromObject(group);box.getCenter(center);distance=Math.max(box.getSize(new T.Vector3()).length()*1.7,.1);camera.far=Math.max(distance*20,100);camera.near=Math.max(distance/10000,.0001);camera.updateProjectionMatrix();view(1,.6,1.4);
   lastMesh=d;
   status.textContent=d.vertices.length+' 顶点 / '+edge.size+' 边 / '+d.faces.length+' 控制面 / '+tri.length/3+' 三角面 · '+(report.unmatchedTriangles===null?'非完整对称网格':('镜像缺失 '+report.unmatchedTriangles+' 面'));
