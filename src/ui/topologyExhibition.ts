@@ -24,7 +24,7 @@ export function startTopologyExhibition(){
  ] as const;
  const params=new URLSearchParams(location.search);
  const requested=params.get('model');
- const handVersions=[['hand-h01','H01 — 掌部基础体块','hand-h01.json'],['hand-h02','H02 — 四指指根布线','hand-h02.json'],['hand-h03','H03 — 四指生长','hand-h03.json'],['hand-h04','H04 — 拇指与虎口','hand-h04.json']] as const;
+ const handVersions=[['hand-h01','H01 — 掌部基础体块','hand-h01.json'],['hand-h02','H02 — 四指指根布线','hand-h02.json'],['hand-h03','H03 — 四指生长','hand-h03.json'],['hand-h04','H04 — 拇指与虎口','hand-h04.json'],['hand-h05','H05 — 手腕塑形','hand-h05.json']] as const;
  const isHand=params.get('category')==='hand'||Boolean(requested?.startsWith('hand-'));
  const versions=isHand?handVersions:headVersions;
  const latest=versions[versions.length-1];
